@@ -953,7 +953,8 @@ function showSettingsNotice(text, isError = false) {
 /* ==================== 3. 魔法棒菜单入口挂载 ==================== */
 function mountWandMenuItem() {
     const menu = document.querySelector('#extensionsMenu');
-    if (!menu || menu.querySelector('#airpcombat_wand_item')) return;
+    if (!menu) return false;
+    if (menu.querySelector('#airpcombat_wand_item')) return true;
     const item = document.createElement('div');
     item.id = 'airpcombat_wand_item';
     item.className = 'list-group-item flex-container flexGap5 interactable';
@@ -974,13 +975,31 @@ function mountWandMenuItem() {
         }
     });
     menu.append(item);
+    return true;
 }
 
-mountWandMenuItem();
-eventSource.on?.(eventTypes.APP_READY, mountWandMenuItem);
-const wandObserver = new MutationObserver(mountWandMenuItem);
-wandObserver.observe(document.body, { childList: true, subtree: true });
-setTimeout(() => wandObserver.disconnect(), 15_000);
+if (!mountWandMenuItem()) {
+    eventSource.on?.(eventTypes.APP_READY, mountWandMenuItem);
+    let wandRafPending = false;
+    let wandObserverTimer = null;
+    const stopWandObserver = () => {
+        if (wandObserverTimer !== null) {
+            clearTimeout(wandObserverTimer);
+            wandObserverTimer = null;
+        }
+        wandObserver.disconnect();
+    };
+    const wandObserver = new MutationObserver(() => {
+        if (wandRafPending) return;
+        wandRafPending = true;
+        requestAnimationFrame(() => {
+            wandRafPending = false;
+            if (mountWandMenuItem()) stopWandObserver();
+        });
+    });
+    wandObserver.observe(document.body, { childList: true, subtree: true });
+    wandObserverTimer = setTimeout(stopWandObserver, 15_000);
+}
 
 /* ==================== 4. 设置面板渲染与交互 ==================== */
 function renderModelPicker(preset) {
